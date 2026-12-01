@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VARDİYA 4 - Vardiya &amp; Personel Puan Takip Sistemi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Compat SDK (App, Firestore ve Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #F4F6FA;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #2563eb;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F4F6FA] text-[#0f172a] overflow-x-hidden">
+
+  <!-- Bildirim Kutusu (Toast) -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none max-w-[92vw]">
+    <div class="bg-[#0f172a] text-white px-4 py-2 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold border border-slate-700">
+      <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+      <span id="toastMsg" class="truncate">İşlem tamamlandı</span>
+    </div>
+  </div>
+
+  <!-- Özel Onay Penceresi -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900">Onay Gerekiyor</h3>
+      <p id="confirmDesc" class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">Bu işlemi onaylıyor musunuz?</p>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Vazgeç</button>
+        <button type="button" id="confirmApproveBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sağ En Üst Köşe ⚙️ Ayarlar Modalı -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-base">⚙️</span>
+          <h3 class="text-base font-extrabold text-slate-900">Ayarlar</h3>
+        </div>
+        <button type="button" onclick="closeSettingsModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-sm flex items-center justify-center transition">✕</button>
+      </div>
+
+      <!-- Kilitli Durumda Ayarlar Şifre Doğrulaması -->
+      <div id="settingsPinGate" class="hidden space-y-2.5">
+        <div class="text-xs font-extrabold text-slate-800">🔒 Yönetici Şifresi Gerekli</div>
+        <p class="text-[11px] text-slate-500">Ayarlara erişmek için yönetici şifresini girin.</p>
+        <input type="password" id="settingsGatePinInput" inputmode="numeric" onkeydown="if(event.key==='Enter') unlockSettingsGate()" placeholder="Şifre (1234)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+        <button type="button" onclick="unlockSettingsGate()" class="w-full py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold transition">
+          Doğrula ve Aç
+        </button>
+      </div>
+
+      <!-- Açık Durumda Şifre Değiştir ve Aktif Vardiya Verilerini Sıfırla -->
+      <div id="settingsUnlockedBody" class="space-y-4">
+        <div class="space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-800">🔑 Şifre Değiştir</div>
+          <input type="password" id="oldPinInput" inputmode="numeric" placeholder="Mevcut Şifre" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+          <input type="password" id="newPinInput" inputmode="numeric" onkeydown="if(event.key==='Enter') handlePasswordUpdate()" placeholder="Yeni Şifre (en az 4 hane)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+          <button type="button" onclick="handlePasswordUpdate()" class="w-full py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold transition">
+            Kaydet
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <button type="button" onclick="confirmResetFromSettings()" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs sm:text-sm font-extrabold transition">
+            🔄 Aktif Vardiya Verilerini Sıfırla
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. AÇILIŞ SAYFASI (Çalışma Vardiyası Seçin) -->
+  <div id="landingScreen" class="min-h-screen max-w-md mx-auto px-4 py-8 flex flex-col justify-center">
+    <div class="text-center space-y-2 mb-6">
+      <div class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-extrabold text-slate-700">
+        <span>⏱</span>
+        <span>Vardiya &amp; Personel Puan Takip Sistemi</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Çalışma Vardiyası Seçin</h1>
+      <p class="text-xs text-slate-500 font-medium">Puan ve durum takibi yapmak istediğiniz vardiyaya dokunun</p>
+    </div>
+
+    <div class="space-y-4">
+      <!-- Kart 1: Gündüz Vardiyası -->
+      <div onclick="enterShift('gunduz')" class="cursor-pointer rounded-3xl bg-[#FFFBEB] border-2 border-amber-200/90 p-5 shadow-sm hover:shadow-md active:scale-[0.99] transition space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-2xl">
+              ☀️
+            </div>
+            <div>
+              <h2 class="text-lg font-extrabold text-amber-950">Gündüz Vardiyası</h2>
+              <p class="text-xs font-bold text-amber-800/80"><span id="landingGunduzTotal">46</span> Personel</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-white/90 border border-amber-200/60 py-2 px-2 text-center">
+            <div class="text-[10px] font-extrabold text-emerald-700 uppercase">Aktif</div>
+            <div id="landingGunduzAktif" class="text-base font-black text-emerald-700 mt-0.5">28</div>
+          </div>
+          <div class="rounded-2xl bg-white/90 border border-amber-200/60 py-2 px-2 text-center">
+            <div class="text-[10px] font-extrabold text-amber-700 uppercase">Eksilen</div>
+            <div id="landingGunduzEksilen" class="text-base font-black text-amber-600 mt-0.5">10</div>
+          </div>
+          <div class="rounded-2xl bg-white/90 border border-amber-200/60 py-2 px-2 text-center">
+            <div class="text-[10px] font-extrabold text-rose-700 uppercase">Pasif</div>
+            <div id="landingGunduzPasif" class="text-base font-black text-rose-600 mt-0.5">8</div>
+          </div>
+        </div>
+
+        <button type="button" class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold shadow-xs transition flex items-center justify-center gap-1.5">
+          <span>Gündüz Vardiyasına Gir →</span>
+        </button>
+      </div>
+
+      <!-- Kart 2: Gece Vardiyası -->
+      <div onclick="enterShift('gece')" class="cursor-pointer rounded-3xl bg-[#0F172A] border-2 border-slate-800 p-5 shadow-md hover:shadow-lg active:scale-[0.99] transition space-y-4 text-white">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-2xl">
+              🌙
+            </div>
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Gece Vardiyası</h2>
+              <p class="text-xs font-bold text-slate-400"><span id="landingGeceTotal">45</span> Personel</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-slate-800/90 border border-slate-700/80 py-2 px-2 text-center">
+            <div class="text-[10px] font-extrabold text-emerald-400 uppercase">Aktif</div>
+            <div id="landingGeceAktif" class="text-base font-black text-emerald-400 mt-0.5">27</div>
+          </div>
+          <div class="rounded-2xl bg-slate-800/90 border border-slate-700/80 py-2 px-2 text-center">
+            <div class="text-[10px] font-extrabold text-amber-400 uppercase">Eksilen</div>
+            <div id="landingGeceEksilen" class="text-base font-black text-amber-400 mt-0.5">10</div>
+          </div>
+          <div class="rounded-2xl bg-slate-800/90 border border-slate-700/80 py-2 px-2 text-center">
+            <div class="text-[10px] font-extrabold text-rose-400 uppercase">Pasif</div>
+            <div id="landingGecePasif" class="text-base font-black text-rose-400 mt-0.5">8</div>
+          </div>
+        </div>
+
+        <button type="button" class="w-full py-3 px-4 rounded-2xl bg-[#2563eb] hover:bg-blue-600 text-white text-xs sm:text-sm font-extrabold shadow-xs transition flex items-center justify-center gap-1.5">
+          <span>Gece Vardiyasına Gir →</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Küçük, Göze Batmayan Bulut Bağlantı Durumu Göstergesi -->
+    <div class="mt-6 flex justify-center">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-slate-200/80 text-[11px] font-semibold text-slate-500">
+        <span id="cloudStatusDotLanding" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="cloudStatusTextLanding">Bulut bağlanıyor...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. ANA ÇALIŞMA ALANI (Vardiya Seçildikten Sonra) -->
+  <div id="shiftScreen" class="hidden max-w-md mx-auto pb-8">
+    <!-- Üst Navigasyon -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 py-2.5 shadow-2xs">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" id="shiftToggleBtn" onclick="toggleActiveShift()" title="Vardiya Değiştir" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100/80 active:scale-[0.98] border border-amber-200/90 text-amber-900 text-xs sm:text-sm font-extrabold transition whitespace-nowrap shadow-2xs">
+          <span>🔄</span>
+          <span>☀️ Gündüz Vardiyası</span>
+        </button>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Kompakt Bulut Durumu Rozeti -->
+          <div id="cloudStatusBadgeHeader" title="Firebase Bulut Senkronizasyonu" class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-50 border border-slate-200/80 text-[10px] font-bold text-slate-500">
+            <span id="cloudStatusDotHeader" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span id="cloudStatusTextHeader">Bulut</span>
+          </div>
+
+          <button type="button" id="settingsGearBtn" onclick="openSettingsModal()" aria-label="Ayarlar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 border border-slate-200 text-slate-700 text-sm flex items-center justify-center transition shrink-0">
+            ⚙️
+          </button>
+        </div>
+      </div>
+
+      <!-- Ana Sekmeler: Personel Paneli & Yönetici Paneli -->
+      <div class="mt-2 grid grid-cols-2 gap-1.5">
+        <button type="button" id="tabBtnPersonnel" onclick="setMainTab('personnel')" class="py-2 px-3 rounded-xl bg-[#2563eb] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+          <span>📋</span>
+          <span>Personel Paneli</span>
+        </button>
+        <button type="button" id="tabBtnAdmin" onclick="setMainTab('admin')" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+          <span id="tabAdminIcon">🔒</span>
+          <span>Yönetici Paneli</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="px-3 pt-2.5 space-y-2.5">
+      <!-- 3. PERSONEL PANELİ FİLTRE ÇUBUĞU -->
+      <section id="personnelViewTop">
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" id="filterPillALL" onclick="setFilter('ALL')" class="py-2 px-1.5 rounded-xl bg-[#2563eb] text-white text-xs font-extrabold transition">Tümü</button>
+          <button type="button" id="filterPillaktif" onclick="setFilter('aktif')" class="py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition">Aktifler</button>
+          <button type="button" id="filterPilleksilen" onclick="setFilter('eksilen')" class="py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition">Eksilenler</button>
+          <button type="button" id="filterPillpasif" onclick="setFilter('pasif')" class="py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition">Pasifler</button>
+        </div>
+      </section>
+
+      <!-- 4. YÖNETİCİ KİLİT EKRANI -->
+      <section id="adminLockedCard" class="hidden bg-white border border-slate-200/90 rounded-3xl p-5 shadow-2xs text-center">
+        <div class="w-11 h-11 mx-auto rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-xl">
+          🔒
+        </div>
+        <h3 class="mt-2.5 text-base font-extrabold text-slate-900">Yönetici Girişi</h3>
+        <p class="mt-1 text-xs text-slate-500">Yönetici işlemlerine erişmek için şifreyi girin.</p>
+        <div class="mt-3.5 flex gap-2">
+          <input type="password" id="pinLoginInput" inputmode="numeric" onkeydown="if(event.key==='Enter') submitAdminLogin()" placeholder="Şifre (1234)" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+          <button type="button" onclick="submitAdminLogin()" class="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold transition whitespace-nowrap">
+            Giriş Yap
+          </button>
+        </div>
+      </section>
+
+      <!-- YÖNETİCİ PANELİ (AÇIK) -->
+      <section id="adminUnlockedView" class="hidden space-y-2.5">
+        <!-- Alt Sekmeler: Puan Ekleme & Durum Yönetimi -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" id="subModePointsBtn" onclick="setAdminSubMode('points')" class="py-2 px-3 rounded-xl bg-[#2563eb] border border-[#2563eb] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+            <span>⭐</span>
+            <span>Puan Ekleme</span>
+          </button>
+          <button type="button" id="subModeStatusBtn" onclick="setAdminSubMode('status')" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+            <span>⚙️</span>
+            <span>Durum Yönetimi</span>
+          </button>
+        </div>
+
+        <!-- 4a. ALT SEKME A: PUAN EKLEME -->
+        <div id="pointsSubModeCard" class="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <input type="number" id="customPtsInput" min="0" max="15" value="5" oninput="onCustomPtsInput()" class="w-20 py-1.5 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center text-sm font-extrabold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+            <div class="py-1 px-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-extrabold inline-flex items-center gap-1">
+              <span>Ort:</span>
+              <span id="avgScoreDisplay">0</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="applyPointsToSelected(1)" class="py-2 px-3 rounded-xl bg-[#16a34a] hover:bg-green-700 active:scale-[0.99] text-white text-xs sm:text-sm font-extrabold transition">
+              Puan Ekle
+            </button>
+            <button type="button" onclick="applyPointsToSelected(-1)" class="py-2 px-3 rounded-xl bg-[#dc2626] hover:bg-rose-700 active:scale-[0.99] text-white text-xs sm:text-sm font-extrabold transition">
+              Puan Sil
+            </button>
+          </div>
+        </div>
+
+        <!-- 4b. ALT SEKME B: DURUM YÖNETİMİ -->
+        <div id="statusSubModeArea" class="hidden space-y-2.5">
+          <!-- Kart 1: Yeni Kişi Ekle -->
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs space-y-2">
+            <div class="text-xs font-extrabold text-slate-800">+ Yeni Kişi Ekle:</div>
+            <div class="flex items-center gap-1.5">
+              <input type="text" id="newPersonNameInput" onkeydown="if(event.key==='Enter') handleAddPerson()" placeholder="Personel Adı Soyadı..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+              <input type="number" id="newPersonScoreInput" min="0" value="0" aria-label="Başlangıç Puanı" oninput="onNewPersonScoreManualEdit()" class="w-16 shrink-0 px-1.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-extrabold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+            </div>
+            <button type="button" onclick="handleAddPerson()" class="w-full py-2 px-4 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-[0.99] text-white text-xs font-extrabold transition">
+              Kişiyi Ekle
+            </button>
+          </div>
+
+          <!-- Kart 2: Seçili Kişi İşlemleri (Üst Satır 3 Sütun + Alt Satır 2 Sütun) -->
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs space-y-2">
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="applyStatusToSelected('aktif')" class="py-2 px-1.5 rounded-xl bg-[#16a34a] hover:bg-green-700 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1 transition whitespace-nowrap">
+                <span>✓</span>
+                <span>Aktif Yap</span>
+              </button>
+              <button type="button" onclick="applyStatusToSelected('eksilen')" class="py-2 px-1.5 rounded-xl bg-[#d97706] hover:bg-amber-700 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1 transition whitespace-nowrap">
+                <span>!</span>
+                <span>Eksilt</span>
+              </button>
+              <button type="button" onclick="applyStatusToSelected('pasif')" class="py-2 px-1.5 rounded-xl bg-[#dc2626] hover:bg-rose-700 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1 transition whitespace-nowrap">
+                <span>×</span>
+                <span>Pasif Yap</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="confirmDeleteSelected()" class="py-2 px-2 rounded-xl bg-white hover:bg-rose-50 active:scale-[0.99] border border-rose-200 text-[#dc2626] text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                <span>🗑</span>
+                <span>Kişiyi Sil</span>
+              </button>
+              <button type="button" onclick="copyFormattedShiftList()" class="py-2 px-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                <span>📋</span>
+                <span>Listeyi Kopyala</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- KOMPAKT GRUPLANMIŞ PERSONEL LİSTELERİ -->
+      <section id="groupedListsContainer" class="space-y-2.5"></section>
+    </main>
+  </div>
+
+  <script>
+    // Kullanıcının verdiği Firebase Yapılandırması
+    const firebaseConfig = {
+      apiKey: "AIzaSyCV1ABWmLNmZRw4hMis6MB3ps7-EcntrpA",
+      authDomain: "vardiya-42a6d.firebaseapp.com",
+      projectId: "vardiya-42a6d",
+      storageBucket: "vardiya-42a6d.firebasestorage.app",
+      messagingSenderId: "1024336901804",
+      appId: "1:1024336901804:web:474c8eee3bc3e52904d109"
+    };
+
+    const DATA_STORAGE_KEY = "vardiya4_firebase_cache_v1";
+    const PIN_STORAGE_KEY = "vardiya4_firebase_pin_v1";
+
+    let activeShift = "gunduz"; // 'gunduz' | 'gece'
+    let activeMainTab = "personnel"; // 'personnel' | 'admin'
+    let activeAdminSubMode = "points"; // 'points' | 'status'
+    let adminAuthenticated = false;
+    let activeFilter = "ALL"; // 'ALL' | 'aktif' | 'eksilen' | 'pasif'
+
+    // Puan Ekleme ve Durum Yönetimi için birbirinden tamamen bağımsız seçim havuzları
+    let selectedPointsIds = new Set();
+    let selectedStatusIds = new Set();
+
+    let pendingConfirmAction = null;
+    let isNewPersonScoreManuallyEdited = false;
+
+    // Firebase servis referansları
+    let firestoreDocRef = null;
+    let rtdbRef = null;
+    let lastSyncedUpdatedAt = 0;
+
+    function getActiveSelectionSet() {
+      return activeAdminSubMode === "points" ? selectedPointsIds : selectedStatusIds;
+    }
+
+    function sortPeopleByScoreDesc(list) {
+      return [...list].sort((a, b) => {
+        const diff = (Math.round(Number(b.score)) || 0) - (Math.round(Number(a.score)) || 0);
+        if (diff !== 0) return diff;
+        return a.name.localeCompare(b.name, "tr");
+      });
+    }
+
+    // Varsayılan Gündüz Vardiyası (46 personel: 28 Aktif, 10 Eksilen, 8 Pasif)
+    function createInitialGunduzData() {
+      const aktifList = [
+        ["Ahmet Yılmaz", 145], ["Ayşe Kaya", 142], ["Emre Öztürk", 138], ["Fatma Şahin", 135],
+        ["Kerem Aydın", 131], ["Zeynep Yıldız", 129], ["Burak Demir", 126], ["Elif Arslan", 124],
+        ["Mert Canpolat", 121], ["Seda Korkmaz", 118], ["Büşra Koç", 115], ["Oğuzhan Çetin", 114],
+        ["Tolga Kurt", 112], ["Gamze Özdemir", 110], ["Hakan Şimşek", 108], ["Deniz Aksoy", 106],
+        ["Ceren Yıldırım", 104], ["Onur Kılıç", 102], ["Melis Aslan", 100], ["Volkan Yılmaz", 98],
+        ["İrem Polat", 96], ["Serkan Erdoğan", 95], ["Tuğba Özkan", 93], ["Sinan Kara", 91],
+        ["Gizem Doğan", 90], ["Uğur Çelik", 88], ["Pelin Acar", 86], ["Alper Güneş", 85]
+      ];
+      const eksilenList = [
+        ["Kaan Tekin", 119], ["Selin Yavuz", 114], ["Barış Koçak", 109], ["Ebru Uçar", 103],
+        ["Gökhan Taş", 99], ["Hande Bulut", 94], ["Murat Şen", 89], ["Aslı Güler", 84],
+        ["Cemal Özer", 80], ["Derya Karaca", 76]
+      ];
+      const pasifList = [
+        ["Tarık Soylu", 130], ["Nihal Erdem", 122], ["Levent Keskin", 111], ["Sibel Aktaş", 105],
+        ["Yusuf Çakır", 97], ["Özge Sönmez", 92], ["Erhan Yüksel", 87], ["Filiz Dinç", 82]
+      ];
+      const result = [];
+      let n = 1;
+      aktifList.forEach(([name, score]) => result.push({ id: `g_${n++}`, name, score, status: "aktif" }));
+      eksilenList.forEach(([name, score]) => result.push({ id: `g_${n++}`, name, score, status: "eksilen" }));
+      pasifList.forEach(([name, score]) => result.push({ id: `g_${n++}`, name, score, status: "pasif" }));
+      return result;
+    }
+
+    // Varsayılan Gece Vardiyası (45 personel: 27 Aktif, 10 Eksilen, 8 Pasif)
+    function createInitialGeceData() {
+      const aktifList = [
+        ["Mehmet Akif Ersoy", 145], ["Zehra Demirci", 142], ["Alperen Yavuz", 139], ["Berna Özdemir", 135],
+        ["Çağrı Karataş", 132], ["Dilan Gül", 128], ["Enes Bilgin", 125], ["Funda Ünal", 122],
+        ["Gürkan Sezer", 119], ["Hilal Ekinci", 117], ["İbrahim Vural", 114], ["Jale Özmen", 112],
+        ["Koray Kaplansoy", 109], ["Lale Soylu", 107], ["Mustafa Kahraman", 105], ["Neslihan Ateş", 103],
+        ["Orhan Sağlam", 101], ["Pelin Alkan", 99], ["Ramazan Çakır", 97], ["Sinem Baş", 95],
+        ["Şahin Öztürk", 93], ["Tuba Sarı", 91], ["Uğur Can", 89], ["Vildan Gürbüz", 87],
+        ["Yasin Toprak", 85], ["Züleyha Kıran", 83], ["Samet Ergin", 81]
+      ];
+      const eksilenList = [
+        ["Adem Koca", 116], ["Betül Mutlu", 111], ["Cihan Parlak", 106], ["Duygu Altun", 100],
+        ["Ercan Dalkılıç", 96], ["Ferhat İnce", 92], ["Gülşah Öncü", 88], ["Halil İbrahim", 84],
+        ["İlker Yücel", 80], ["Kübra Sancak", 77]
+      ];
+      const pasifList = [
+        ["Mahmut Güler", 127], ["Nermin Akyüz", 120], ["Okan Demirel", 113], ["Reyhan Akın", 104],
+        ["Süleyman Özkan", 98], ["Şeyma Kurtuluş", 90], ["Tamer Öz", 82], ["Zekiye Çolak", 75]
+      ];
+      const result = [];
+      let n = 1;
+      aktifList.forEach(([name, score]) => result.push({ id: `n_${n++}`, name, score, status: "aktif" }));
+      eksilenList.forEach(([name, score]) => result.push({ id: `n_${n++}`, name, score, status: "eksilen" }));
+      pasifList.forEach(([name, score]) => result.push({ id: `n_${n++}`, name, score, status: "pasif" }));
+      return result;
+    }
+
+    function loadLocalCacheData() {
+      try {
+        const raw = localStorage.getItem(DATA_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.gunduz) && Array.isArray(parsed.gece)) {
+            return parsed;
+          }
+        }
+      } catch (err) {}
+      const fresh = {
+        gunduz: createInitialGunduzData(),
+        gece: createInitialGeceData()
+      };
+      try {
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(fresh));
+      } catch (err) {}
+      return fresh;
+    }
+
+    let appData = loadLocalCacheData();
+
+    function getStoredPin() {
+      return localStorage.getItem(PIN_STORAGE_KEY) || "1234";
+    }
+
+    function setCloudStatus(state, label) {
+      const dotLanding = document.getElementById("cloudStatusDotLanding");
+      const textLanding = document.getElementById("cloudStatusTextLanding");
+      const dotHeader = document.getElementById("cloudStatusDotHeader");
+      const textHeader = document.getElementById("cloudStatusTextHeader");
+
+      const colorClass =
+        state === "online" ? "bg-emerald-500" :
+        state === "syncing" ? "bg-amber-400 animate-pulse" :
+        "bg-slate-400";
+
+      if (dotLanding) dotLanding.className = `w-2 h-2 rounded-full ${colorClass}`;
+      if (textLanding) textLanding.textContent = label;
+      if (dotHeader) dotHeader.className = `w-1.5 h-1.5 rounded-full ${colorClass}`;
+      if (textHeader) {
+        textHeader.textContent = state === "online" ? "Senkron" : state === "syncing" ? "Eşitleniyor" : "Yerel";
+      }
+    }
+
+    // Hem localStorage hem de Firebase (Firestore & Realtime Database) senkronizasyonu
+    function saveAppData(dataObj = appData, customPin = null) {
+      const now = Date.now();
+      lastSyncedUpdatedAt = now;
+      const pinToSave = customPin !== null ? customPin : getStoredPin();
+
+      try {
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(dataObj));
+        localStorage.setItem(PIN_STORAGE_KEY, pinToSave);
+      } catch (err) {
+        showToast("Yerel kayıt sırasında hata oluştu.", "error");
+      }
+
+      const payload = {
+        gunduz: dataObj.gunduz,
+        gece: dataObj.gece,
+        pin: pinToSave,
+        updatedAt: now
+      };
+
+      setCloudStatus("syncing", "Buluta eşitleniyor...");
+
+      let activeCloudTargets = 0;
+
+      if (firestoreDocRef) {
+        activeCloudTargets++;
+        firestoreDocRef.set(payload)
+          .then(() => {
+            setCloudStatus("online", "Firebase senkronize");
+          })
+          .catch(() => {
+            if (!rtdbRef) setCloudStatus("offline", "Yerel mod (çevrimdışı)");
+          });
+      }
+
+      if (rtdbRef) {
+        activeCloudTargets++;
+        rtdbRef.set(payload)
+          .then(() => {
+            setCloudStatus("online", "Firebase senkronize");
+          })
+          .catch(() => {
+            if (!firestoreDocRef) setCloudStatus("offline", "Yerel mod (çevrimdışı)");
+          });
+      }
+
+      if (activeCloudTargets === 0) {
+        setCloudStatus("offline", "Yerel mod");
+      }
+    }
+
+    function applyIncomingCloudPayload(data) {
+      if (!data || !Array.isArray(data.gunduz) || !Array.isArray(data.gece)) return;
+      if (data.updatedAt && data.updatedAt <= lastSyncedUpdatedAt) return;
+
+      lastSyncedUpdatedAt = data.updatedAt || Date.now();
+      appData = {
+        gunduz: data.gunduz,
+        gece: data.gece
+      };
+
+      try {
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(appData));
+        if (typeof data.pin === "string" && data.pin.length >= 4) {
+          localStorage.setItem(PIN_STORAGE_KEY, data.pin);
+        }
+      } catch (err) {}
+
+      renderLandingPage();
+      if (!document.getElementById("shiftScreen").classList.contains("hidden")) {
+        refreshShiftScreen();
+      }
+      setCloudStatus("online", "Firebase senkronize");
+    }
+
+    function initFirebaseSync() {
+      try {
+        if (!window.firebase) {
+          setCloudStatus("offline", "Yerel mod");
+          return;
+        }
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+
+        let initialSeeded = false;
+
+        // 1. Firestore dinleyici (`vardiya4/state`)
+        try {
+          const db = firebase.firestore();
+          firestoreDocRef = db.collection("vardiya4").doc("state");
+          firestoreDocRef.onSnapshot(
+            (docSnap) => {
+              if (docSnap.exists) {
+                applyIncomingCloudPayload(docSnap.data());
+              } else if (!initialSeeded) {
+                initialSeeded = true;
+                saveAppData(appData);
+              }
+              setCloudStatus("online", "Firebase senkronize");
+            },
+            () => {
+              firestoreDocRef = null;
+            }
+          );
+        } catch (err) {
+          firestoreDocRef = null;
+        }
+
+        // 2. Realtime Database dinleyici (`vardiya4`)
+        try {
+          const rtdb = firebase.database();
+          rtdbRef = rtdb.ref("vardiya4");
+          rtdbRef.on(
+            "value",
+            (snapshot) => {
+              const val = snapshot.val();
+              if (val && Array.isArray(val.gunduz) && Array.isArray(val.gece)) {
+                applyIncomingCloudPayload(val);
+              } else if (!initialSeeded) {
+                initialSeeded = true;
+                saveAppData(appData);
+              }
+              setCloudStatus("online", "Firebase senkronize");
+            },
+            () => {
+              rtdbRef = null;
+              if (!firestoreDocRef) setCloudStatus("offline", "Yerel mod");
+            }
+          );
+        } catch (err) {
+          rtdbRef = null;
+        }
+      } catch (err) {
+        setCloudStatus("offline", "Yerel mod");
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(message, type = "success") {
+      const box = document.getElementById("toastBox");
+      const dot = document.getElementById("toastDot");
+      const msg = document.getElementById("toastMsg");
+      msg.textContent = message;
+      dot.className = "w-2 h-2 rounded-full shrink-0 " + (
+        type === "error" ? "bg-rose-500" : type === "warn" ? "bg-amber-400" : "bg-emerald-400"
+      );
+      box.classList.remove("hidden");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => box.classList.add("hidden"), 2500);
+    }
+
+    // 1. Açılış Sayfası Sayaçlarını Güncelle ve Vardiyaya Giriş
+    function renderLandingPage() {
+      const gList = appData.gunduz || [];
+      const nList = appData.gece || [];
+
+      document.getElementById("landingGunduzTotal").textContent = gList.length;
+      document.getElementById("landingGunduzAktif").textContent = gList.filter(p => p.status === "aktif").length;
+      document.getElementById("landingGunduzEksilen").textContent = gList.filter(p => p.status === "eksilen").length;
+      document.getElementById("landingGunduzPasif").textContent = gList.filter(p => p.status === "pasif").length;
+
+      document.getElementById("landingGeceTotal").textContent = nList.length;
+      document.getElementById("landingGeceAktif").textContent = nList.filter(p => p.status === "aktif").length;
+      document.getElementById("landingGeceEksilen").textContent = nList.filter(p => p.status === "eksilen").length;
+      document.getElementById("landingGecePasif").textContent = nList.filter(p => p.status === "pasif").length;
+    }
+
+    function enterShift(shiftKey) {
+      activeShift = shiftKey;
+      activeMainTab = "personnel";
+      activeFilter = "ALL";
+      selectedPointsIds.clear();
+      selectedStatusIds.clear();
+      isNewPersonScoreManuallyEdited = false;
+
+      document.getElementById("landingScreen").classList.add("hidden");
+      document.getElementById("shiftScreen").classList.remove("hidden");
+      refreshShiftScreen();
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      let success = false;
+      try {
+        success = document.execCommand("copy");
+      } catch (err) {
+        success = false;
+      }
+      document.body.removeChild(textarea);
+      return success;
+    }
+
+    // 4b. Listeyi Kopyala: Mesaisi Devam Edenler (1..N), Çağırılma Listesi (N+1.. kesintisiz devam eder)
+    function copyFormattedShiftList() {
+      const list = appData[activeShift] || [];
+      const activePeople = sortPeopleByScoreDesc(list.filter(p => p.status === "aktif"));
+      const missingPeople = sortPeopleByScoreDesc(list.filter(p => p.status === "eksilen"));
+
+      const lines = ["Mesaisi Devam Edenler;"];
+      let counter = 1;
+      activePeople.forEach(person => {
+        lines.push(`${counter}. ${person.name}`);
+        counter++;
+      });
+
+      lines.push("");
+      lines.push("Çağırılma Listesi");
+      missingPeople.forEach(person => {
+        lines.push(`${counter}. ${person.name}`);
+        counter++;
+      });
+
+      if (copyTextToClipboard(lines.join("\n"))) {
+        showToast("Liste panoya kopyalandı.", "success");
+      } else {
+        showToast("Kopyalama başarısız oldu.", "error");
+      }
+    }
+
+    // 2. Sağ Üst ⚙️ Ayarlar Modalı
+    function openSettingsModal() {
+      const gate = document.getElementById("settingsPinGate");
+      const body = document.getElementById("settingsUnlockedBody");
+      document.getElementById("oldPinInput").value = "";
+      document.getElementById("newPinInput").value = "";
+      document.getElementById("settingsGatePinInput").value = "";
+
+      if (adminAuthenticated) {
+        gate.classList.add("hidden");
+        body.classList.remove("hidden");
+      } else {
+        gate.classList.remove("hidden");
+        body.classList.add("hidden");
+        setTimeout(() => document.getElementById("settingsGatePinInput").focus(), 50);
+      }
+
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+
+    function unlockSettingsGate() {
+      const entered = document.getElementById("settingsGatePinInput").value.trim();
+      if (entered === getStoredPin()) {
+        adminAuthenticated = true;
+        document.getElementById("settingsPinGate").classList.add("hidden");
+        document.getElementById("settingsUnlockedBody").classList.remove("hidden");
+        updateMainTabsUI();
+        renderGroups();
+        showToast("Yönetici doğrulandı.", "success");
+      } else {
+        showToast("Hatalı şifre girdiniz!", "error");
+      }
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").classList.add("hidden");
+    }
+
+    function handlePasswordUpdate() {
+      const oldPin = document.getElementById("oldPinInput").value.trim();
+      const newPin = document.getElementById("newPinInput").value.trim();
+
+      if (oldPin !== getStoredPin()) {
+        showToast("Mevcut şifre hatalı!", "error");
+        return;
+      }
+      if (newPin.length < 4) {
+        showToast("Yeni şifre en az 4 haneli olmalıdır.", "warn");
+        return;
+      }
+
+      saveAppData(appData, newPin);
+      closeSettingsModal();
+      showToast("Şifre güncellendi.", "success");
+    }
+
+    function confirmResetFromSettings() {
+      const shiftLabel = activeShift === "gunduz" ? "Gündüz Vardiyası" : "Gece Vardiyası";
+      closeSettingsModal();
+      openConfirmModal(
+        "Verileri Sıfırla",
+        `${shiftLabel} listesi ve puanları başlangıç haline sıfırlanacak. Onaylıyor musunuz?`,
+        () => {
+          appData[activeShift] = activeShift === "gunduz" ? createInitialGunduzData() : createInitialGeceData();
+          saveAppData();
+          selectedPointsIds.clear();
+          selectedStatusIds.clear();
+          isNewPersonScoreManuallyEdited = false;
+          renderLandingPage();
+          showToast(`${shiftLabel} verileri sıfırlandı.`, "warn");
+          refreshShiftScreen();
+        }
+      );
+    }
+
+    // 2. Sol Üst Doğrudan Vardiya Geçiş Butonu (🔄 ☀️ Gündüz Vardiyası / 🔄 🌙 Gece Vardiyası)
+    function updateShiftToggleButtonUI() {
+      const btn = document.getElementById("shiftToggleBtn");
+      if (!btn) return;
+      if (activeShift === "gunduz") {
+        btn.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100/80 active:scale-[0.98] border border-amber-200/90 text-amber-900 text-xs sm:text-sm font-extrabold transition whitespace-nowrap shadow-2xs";
+        btn.innerHTML = `<span>🔄</span><span>☀️ Gündüz Vardiyası</span>`;
+      } else {
+        btn.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 active:scale-[0.98] border border-slate-800 text-white text-xs sm:text-sm font-extrabold transition whitespace-nowrap shadow-2xs";
+        btn.innerHTML = `<span>🔄</span><span>🌙 Gece Vardiyası</span>`;
+      }
+    }
+
+    function toggleActiveShift() {
+      activeShift = activeShift === "gunduz" ? "gece" : "gunduz";
+      selectedPointsIds.clear();
+      selectedStatusIds.clear();
+      isNewPersonScoreManuallyEdited = false;
+      updateShiftToggleButtonUI();
+      refreshShiftScreen();
+      showToast(activeShift === "gunduz" ? "Gündüz Vardiyasına geçildi." : "Gece Vardiyasına geçildi.", "success");
+    }
+
+    function refreshShiftScreen() {
+      updateShiftToggleButtonUI();
+      updateMainTabsUI();
+      setFilter(activeFilter, false);
+      renderGroups();
+      updateAverageUI();
+      syncAutoNewPersonScore();
+    }
+
+    // 4b. Yeni Kişi Ekleme canlı başlangıç puanı: Math.round((Aktif ve Eksilen Tüm Kişilerin Puan Toplamı) / (Aktif Kişi Sayısı + Eksilen Kişi Sayısı))
+    function calculateLiveNewPersonDefaultScore() {
+      const list = appData[activeShift] || [];
+      const eligible = list.filter(p => p.status === "aktif" || p.status === "eksilen");
+      if (eligible.length === 0) return 0;
+      const sum = eligible.reduce((acc, p) => acc + (Math.round(Number(p.score)) || 0), 0);
+      return Math.round(sum / eligible.length);
+    }
+
+    function syncAutoNewPersonScore() {
+      const scoreInp = document.getElementById("newPersonScoreInput");
+      if (!scoreInp || isNewPersonScoreManuallyEdited) return;
+      scoreInp.value = String(calculateLiveNewPersonDefaultScore());
+    }
+
+    function onNewPersonScoreManualEdit() {
+      isNewPersonScoreManuallyEdited = true;
+    }
+
+    function setMainTab(tab) {
+      activeMainTab = tab;
+      refreshShiftScreen();
+    }
+
+    function updateMainTabsUI() {
+      const btnP = document.getElementById("tabBtnPersonnel");
+      const btnA = document.getElementById("tabBtnAdmin");
+      const adminIcon = document.getElementById("tabAdminIcon");
+
+      const pTop = document.getElementById("personnelViewTop");
+      const aLock = document.getElementById("adminLockedCard");
+      const aView = document.getElementById("adminUnlockedView");
+      const lists = document.getElementById("groupedListsContainer");
+
+      adminIcon.textContent = adminAuthenticated ? "🔓" : "🔒";
+
+      if (activeMainTab === "personnel") {
+        btnP.className = "py-2 px-3 rounded-xl bg-[#2563eb] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+        btnA.className = "py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+
+        pTop.classList.remove("hidden");
+        aLock.classList.add("hidden");
+        aView.classList.add("hidden");
+        lists.classList.remove("hidden");
+      } else {
+        btnA.className = "py-2 px-3 rounded-xl bg-[#2563eb] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+        btnP.className = "py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+
+        pTop.classList.add("hidden");
+
+        if (adminAuthenticated) {
+          aLock.classList.add("hidden");
+          aView.classList.remove("hidden");
+          lists.classList.remove("hidden");
+          updateAdminSubModeUI();
+        } else {
+          aLock.classList.remove("hidden");
+          aView.classList.add("hidden");
+          lists.classList.add("hidden");
+          const inp = document.getElementById("pinLoginInput");
+          inp.value = "";
+          setTimeout(() => inp.focus(), 50);
+        }
+      }
+    }
+
+    function submitAdminLogin() {
+      const entered = document.getElementById("pinLoginInput").value.trim();
+      if (entered === getStoredPin()) {
+        adminAuthenticated = true;
+        activeAdminSubMode = "points";
+        showToast("Yönetici paneli açıldı.", "success");
+        refreshShiftScreen();
+      } else {
+        showToast("Hatalı şifre girdiniz!", "error");
+      }
+    }
+
+    function setAdminSubMode(mode) {
+      activeAdminSubMode = mode;
+      if (mode === "status") {
+        isNewPersonScoreManuallyEdited = false;
+        syncAutoNewPersonScore();
+      }
+      updateAdminSubModeUI();
+      renderGroups();
+      updateAverageUI();
+    }
+
+    function updateAdminSubModeUI() {
+      const btnStatus = document.getElementById("subModeStatusBtn");
+      const btnPoints = document.getElementById("subModePointsBtn");
+      const cardPoints = document.getElementById("pointsSubModeCard");
+      const areaStatus = document.getElementById("statusSubModeArea");
+
+      if (activeAdminSubMode === "points") {
+        btnPoints.className = "py-2 px-3 rounded-xl bg-[#2563eb] border border-[#2563eb] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+        btnStatus.className = "py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+        cardPoints.classList.remove("hidden");
+        areaStatus.classList.add("hidden");
+      } else {
+        btnStatus.className = "py-2 px-3 rounded-xl bg-[#2563eb] border border-[#2563eb] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+        btnPoints.className = "py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5 transition whitespace-nowrap";
+        areaStatus.classList.remove("hidden");
+        cardPoints.classList.add("hidden");
+      }
+    }
+
+    function setFilter(filterKey, shouldRender = true) {
+      activeFilter = filterKey;
+      ["ALL", "aktif", "eksilen", "pasif"].forEach(k => {
+        const pill = document.getElementById(`filterPill${k}`);
+        pill.className = filterKey === k
+          ? "py-2 px-1.5 rounded-xl bg-[#2563eb] text-white text-xs font-extrabold transition"
+          : "py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition";
+      });
+      if (shouldRender) renderGroups();
+    }
+
+    function onCustomPtsInput() {
+      const inp = document.getElementById("customPtsInput");
+      let val = parseInt(inp.value, 10);
+      if (isNaN(val)) {
+        updateAverageUI();
+        return;
+      }
+      if (val < 0) val = 0;
+      if (val > 15) val = 15;
+      inp.value = val;
+      updateAverageUI();
+    }
+
+    // 4a. Ortalama Puan Formülü: Math.round((Seçili Kişi Sayısı * Girilen Puan) / (Aktif Kişi Sayısı + Eksilen Kişi Sayısı))
+    function calculateAverageScore(enteredScore) {
+      const list = appData[activeShift] || [];
+      const selectedCount = selectedPointsIds.size;
+      const denominator = list.filter(p => p.status === "aktif" || p.status === "eksilen").length;
+      if (selectedCount === 0 || denominator === 0 || enteredScore <= 0) return 0;
+      return Math.round((selectedCount * enteredScore) / denominator);
+    }
+
+    function updateAverageUI() {
+      const inp = document.getElementById("customPtsInput");
+      const enteredScore = Math.max(0, Math.min(15, parseInt(inp ? inp.value : 0, 10) || 0));
+      const avgEl = document.getElementById("avgScoreDisplay");
+      if (avgEl) avgEl.textContent = String(calculateAverageScore(enteredScore));
+    }
+
+    function toggleSingleSelection(personId, isChecked) {
+      const activeSet = getActiveSelectionSet();
+      if (isChecked) activeSet.add(personId);
+      else activeSet.delete(personId);
+      renderGroups();
+      updateAverageUI();
+    }
+
+    function toggleGroupSelection(statusKey, isChecked) {
+      const activeSet = getActiveSelectionSet();
+      const groupMembers = (appData[activeShift] || []).filter(p => p.status === statusKey);
+      groupMembers.forEach(p => {
+        if (isChecked) activeSet.add(p.id);
+        else activeSet.delete(p.id);
+      });
+      renderGroups();
+      updateAverageUI();
+    }
+
+    // 4a. Puan Ekle & Puan Sil
+    function applyPointsToSelected(multiplier) {
+      if (!adminAuthenticated) return;
+      if (selectedPointsIds.size === 0) {
+        showToast("Önce listeden kişi seçin.", "warn");
+        return;
+      }
+      const ptsVal = parseInt(document.getElementById("customPtsInput").value, 10);
+      if (isNaN(ptsVal) || ptsVal <= 0 || ptsVal > 15) {
+        showToast("0 ile 15 arasında geçerli bir puan girin.", "error");
+        return;
+      }
+
+      const selectedCount = selectedPointsIds.size;
+
+      if (multiplier > 0) {
+        const avgScore = calculateAverageScore(ptsVal);
+        appData[activeShift].forEach(p => {
+          if (selectedPointsIds.has(p.id)) {
+            p.score = (Math.round(Number(p.score)) || 0) + ptsVal;
+          }
+        });
+
+        let pasifCount = 0;
+        if (avgScore > 0) {
+          appData[activeShift].forEach(p => {
+            if (p.status === "pasif") {
+              p.score = (Math.round(Number(p.score)) || 0) + avgScore;
+              pasifCount++;
+            }
+          });
+        }
+
+        saveAppData();
+        selectedPointsIds.clear();
+        isNewPersonScoreManuallyEdited = false;
+        showToast(
+          pasifCount > 0
+            ? `${selectedCount} seçiliye ${ptsVal}, pasiflere ${avgScore} puan eklendi.`
+            : `${selectedCount} seçiliye ${ptsVal} puan eklendi.`,
+          "success"
+        );
+      } else {
+        appData[activeShift].forEach(p => {
+          if (selectedPointsIds.has(p.id)) {
+            p.score = Math.max(0, (Math.round(Number(p.score)) || 0) - ptsVal);
+          }
+        });
+
+        saveAppData();
+        selectedPointsIds.clear();
+        isNewPersonScoreManuallyEdited = false;
+        showToast(`${selectedCount} personelden ${ptsVal} puan silindi.`, "warn");
+      }
+
+      refreshShiftScreen();
+    }
+
+    // 4b. Yeni Kişi Ekle (Doğrudan Aktif olarak eklenir)
+    function handleAddPerson() {
+      if (!adminAuthenticated) return;
+      const nameInp = document.getElementById("newPersonNameInput");
+      const scoreInp = document.getElementById("newPersonScoreInput");
+
+      const fullName = nameInp.value.trim();
+      if (!fullName) {
+        showToast("Personel adı soyadı girin.", "warn");
+        nameInp.focus();
+        return;
+      }
+
+      const initScore = Math.max(0, Math.round(parseInt(scoreInp.value, 10) || 0));
+      appData[activeShift].push({
+        id: `${activeShift}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: fullName,
+        score: initScore,
+        status: "aktif"
+      });
+
+      saveAppData();
+      nameInp.value = "";
+      isNewPersonScoreManuallyEdited = false;
+      showToast(`${fullName} aktif olarak eklendi.`, "success");
+      refreshShiftScreen();
+    }
+
+    function applyStatusToSelected(targetStatus) {
+      if (!adminAuthenticated) return;
+      if (selectedStatusIds.size === 0) {
+        showToast("Önce listeden kişi seçin.", "warn");
+        return;
+      }
+
+      let count = 0;
+      appData[activeShift].forEach(p => {
+        if (selectedStatusIds.has(p.id)) {
+          p.status = targetStatus;
+          count++;
+        }
+      });
+
+      const statusNames = { aktif: "Aktif", eksilen: "Eksilen", pasif: "Pasif" };
+      saveAppData();
+      selectedStatusIds.clear();
+      isNewPersonScoreManuallyEdited = false;
+      showToast(`${count} kişi ${statusNames[targetStatus]} yapıldı.`, "success");
+      refreshShiftScreen();
+    }
+
+    function confirmDeleteSelected() {
+      if (!adminAuthenticated) return;
+      if (selectedStatusIds.size === 0) {
+        showToast("Silmek için kişi seçin.", "warn");
+        return;
+      }
+      const count = selectedStatusIds.size;
+      openConfirmModal(
+        "Kişiyi Sil",
+        `Seçili ${count} kişiyi kalıcı olarak silmek istediğinize emin misiniz?`,
+        () => {
+          appData[activeShift] = appData[activeShift].filter(p => {
+            const remove = selectedStatusIds.has(p.id);
+            if (remove) selectedPointsIds.delete(p.id);
+            return !remove;
+          });
+          saveAppData();
+          selectedStatusIds.clear();
+          isNewPersonScoreManuallyEdited = false;
+          showToast(`${count} kişi silindi.`, "warn");
+          refreshShiftScreen();
+        }
+      );
+    }
+
+    function renderGroups() {
+      const container = document.getElementById("groupedListsContainer");
+      const list = appData[activeShift] || [];
+      const isAdminView = activeMainTab === "admin" && adminAuthenticated;
+      const currentFilter = !isAdminView ? activeFilter : "ALL";
+      const activeSet = getActiveSelectionSet();
+
+      const groupsMeta = [
+        {
+          key: "aktif",
+          headerTitle: "AKTİF PERSONELLER",
+          bannerClass: "bg-[#dcfce7] border-b border-emerald-200 text-emerald-800",
+          dotEmoji: "🟢",
+          nameClass: "text-emerald-700"
+        },
+        {
+          key: "eksilen",
+          headerTitle: "EKSİLEN PERSONELLER",
+          bannerClass: "bg-[#fef3c7] border-b border-amber-200 text-amber-800",
+          dotEmoji: "🟡",
+          nameClass: "text-amber-700"
+        },
+        {
+          key: "pasif",
+          headerTitle: "PASİF PERSONELLER",
+          bannerClass: "bg-[#fee2e2] border-b border-rose-200 text-rose-800",
+          dotEmoji: "🔴",
+          nameClass: "text-rose-700"
+        }
+      ];
+
+      container.innerHTML = "";
+
+      groupsMeta.forEach(meta => {
+        if (currentFilter !== "ALL" && currentFilter !== meta.key) return;
+
+        const members = sortPeopleByScoreDesc(list.filter(p => p.status === meta.key));
+
+        const card = document.createElement("div");
+        card.className = "bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs";
+
+        const header = document.createElement("div");
+        header.className = `px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] font-extrabold ${meta.bannerClass}`;
+
+        const leftHead = document.createElement("div");
+        leftHead.className = "flex items-center gap-1.5";
+
+        if (isAdminView) {
+          const groupCb = document.createElement("input");
+          groupCb.type = "checkbox";
+          groupCb.checked = members.length > 0 && members.every(m => activeSet.has(m.id));
+          groupCb.onchange = (e) => toggleGroupSelection(meta.key, e.target.checked);
+          leftHead.appendChild(groupCb);
+        }
+
+        const dotSpan = document.createElement("span");
+        dotSpan.className = "text-[11px] leading-none";
+        dotSpan.textContent = meta.dotEmoji;
+
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = meta.headerTitle;
+
+        leftHead.append(dotSpan, titleSpan);
+
+        const rightCount = document.createElement("span");
+        rightCount.className = "whitespace-nowrap";
+        rightCount.textContent = `${members.length} KİŞİ`;
+
+        header.append(leftHead, rightCount);
+        card.appendChild(header);
+
+        if (members.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "px-3 py-3 text-center text-xs text-slate-400 font-medium";
+          empty.textContent = "Bu grupta kayıtlı personel bulunmuyor.";
+          card.appendChild(empty);
+        } else {
+          members.forEach((person, idx) => {
+            const isChecked = isAdminView && activeSet.has(person.id);
+            const row = document.createElement("div");
+            row.className = `px-3 py-1 flex items-center justify-between gap-1.5 border-b border-slate-100 last:border-b-0 transition ${
+              isChecked ? "bg-blue-50/90" : idx % 2 === 1 ? "bg-slate-50/50" : "bg-white"
+            } ${isAdminView ? "cursor-pointer" : ""}`;
+
+            const leftCell = document.createElement("div");
+            leftCell.className = "flex items-center gap-2 min-w-0 flex-1";
+
+            if (isAdminView) {
+              const cb = document.createElement("input");
+              cb.type = "checkbox";
+              cb.checked = isChecked;
+              cb.onchange = (e) => toggleSingleSelection(person.id, e.target.checked);
+              leftCell.appendChild(cb);
+
+              row.onclick = (e) => {
+                if (e.target.tagName !== "INPUT") {
+                  toggleSingleSelection(person.id, !activeSet.has(person.id));
+                }
+              };
+            }
+
+            const rank = document.createElement("span");
+            rank.className = "w-5 shrink-0 text-[11px] font-bold text-slate-500";
+            rank.textContent = `${idx + 1}.`;
+
+            const name = document.createElement("span");
+            name.className = `text-[13px] leading-tight font-bold truncate ${meta.nameClass}`;
+            name.textContent = person.name;
+
+            leftCell.append(rank, name);
+
+            const rightCell = document.createElement("div");
+            rightCell.className = "flex items-center shrink-0";
+
+            const scoreBadge = document.createElement("span");
+            scoreBadge.className = "px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-extrabold text-slate-900 min-w-[36px] text-center shadow-2xs";
+            scoreBadge.textContent = String(Math.round(Number(person.score)) || 0);
+            rightCell.appendChild(scoreBadge);
+
+            row.append(leftCell, rightCell);
+            card.appendChild(row);
+          });
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function openConfirmModal(title, desc, onApprove) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmDesc").textContent = desc;
+      pendingConfirmAction = onApprove;
+      document.getElementById("confirmModal").classList.remove("hidden");
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      document.getElementById("confirmModal").classList.add("hidden");
+    }
+
+    document.getElementById("confirmApproveBtn").onclick = () => {
+      if (typeof pendingConfirmAction === "function") pendingConfirmAction();
+      closeConfirmModal();
+    };
+
+    window.onload = function () {
+      renderLandingPage();
+      initFirebaseSync();
+    };
+  </script>
+</body>
+</html>
