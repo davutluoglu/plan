@@ -3,7 +3,151 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>VARDİYA 4 - Vardiya &amp; Personel Puan Takip Sistemi</title>
+  <title>Vardiya4</title>
+
+  <!-- iOS & Android Web Uygulaması (Ana Ekrana Ekle) Meta Etiketleri -->
+  <meta name="application-name" content="Vardiya4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vardiya4" />
+  <meta name="theme-color" content="#0A162E" />
+
+  <!-- 1 Numaralı Tasarım: Koyu Lacivert (#0A162E) V4 + Altın Güneş & Hilal Ay İkonları -->
+  <link id="faviconSvgLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230A162E'/%3E%3Cg transform='translate(382 128)' stroke='%23EAB308' stroke-width='7' fill='none' stroke-linecap='round'%3E%3Ccircle cx='0' cy='0' r='16'/%3E%3Cline x1='0' y1='-32' x2='0' y2='-24'/%3E%3Cline x1='0' y1='24' x2='0' y2='32'/%3E%3Cline x1='-32' y1='0' x2='-24' y2='0'/%3E%3Cline x1='24' y1='0' x2='32' y2='0'/%3E%3Cline x1='-22.6' y1='-22.6' x2='-17' y2='-17'/%3E%3Cline x1='17' y1='17' x2='22.6' y2='22.6'/%3E%3Cline x1='-22.6' y1='22.6' x2='-17' y2='17'/%3E%3Cline x1='17' y1='-17' x2='22.6' y2='-22.6'/%3E%3C/g%3E%3Cg transform='translate(148 392)' stroke='%23EAB308' stroke-width='7' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-8-22A24 24 0 1 0 18 14 19 19 0 1 1-8-22Z'/%3E%3Cpath d='M16-14v8M12-10h8M26-4v6M23-1h6' stroke-width='5'/%3E%3C/g%3E%3Ctext x='256' y='318' text-anchor='middle' fill='%23FFFFFF' font-family='Inter,Arial,sans-serif' font-weight='900' font-size='210' letter-spacing='-8'%3EV4%3C/text%3E%3C/svg%3E" />
+  <link id="faviconPngLink" rel="icon" type="image/png" sizes="512x512" href="" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="webManifestLink" rel="manifest" href="" />
+
+  <!-- Yüksek Çözünürlüklü Ana Ekran Simgesi (Canvas PNG + Web Manifest Üretici) -->
+  <script>
+    (function setupVardiya4AppIcons() {
+      function renderV4IconDataUrl(size, roundedCorners) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const s = size / 512;
+
+        ctx.save();
+        // Koyu lacivert arka plan (#0A162E)
+        if (roundedCorners) {
+          const r = 112 * s;
+          ctx.beginPath();
+          ctx.moveTo(r, 0);
+          ctx.lineTo(size - r, 0);
+          ctx.quadraticCurveTo(size, 0, size, r);
+          ctx.lineTo(size, size - r);
+          ctx.quadraticCurveTo(size, size, size - r, size);
+          ctx.lineTo(r, size);
+          ctx.quadraticCurveTo(0, size, 0, size - r);
+          ctx.lineTo(0, r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.closePath();
+          ctx.clip();
+        }
+        ctx.fillStyle = "#0A162E";
+        ctx.fillRect(0, 0, size, size);
+
+        // Hafif derinlik ışıması
+        const grad = ctx.createRadialGradient(size * 0.5, size * 0.42, size * 0.05, size * 0.5, size * 0.5, size * 0.65);
+        grad.addColorStop(0, "rgba(37, 99, 235, 0.14)");
+        grad.addColorStop(1, "rgba(10, 22, 46, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Sağ üst: Altın sarısı güneş (#EAB308)
+        const sunX = 384 * s;
+        const sunY = 128 * s;
+        const sunR = 16 * s;
+        ctx.strokeStyle = "#EAB308";
+        ctx.lineWidth = 6.5 * s;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let i = 0; i < 8; i++) {
+          const angle = (i * Math.PI) / 4;
+          const r1 = 24 * s;
+          const r2 = 33 * s;
+          ctx.beginPath();
+          ctx.moveTo(sunX + Math.cos(angle) * r1, sunY + Math.sin(angle) * r1);
+          ctx.lineTo(sunX + Math.cos(angle) * r2, sunY + Math.sin(angle) * r2);
+          ctx.stroke();
+        }
+
+        // Sol alt: Altın sarısı hilal ay ve iki küçük yıldız (#EAB308)
+        const moonX = 148 * s;
+        const moonY = 392 * s;
+        ctx.strokeStyle = "#EAB308";
+        ctx.lineWidth = 6.5 * s;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Hilal Ay çizimi (ikinci bir daire ile kesişimmaskeleme yerine doğrudan yay/yol)
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 23 * s, -0.65 * Math.PI, 0.42 * Math.PI, true);
+        ctx.arc(moonX + 10 * s, moonY - 8 * s, 18.5 * s, 0.48 * Math.PI, -0.62 * Math.PI, false);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // Küçük yıldız 1
+        function drawSparkle(cx, cy, arm) {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - arm);
+          ctx.lineTo(cx, cy + arm);
+          ctx.moveTo(cx - arm, cy);
+          ctx.lineTo(cx + arm, cy);
+          ctx.stroke();
+        }
+        ctx.lineWidth = 5 * s;
+        drawSparkle(moonX + 20 * s, moonY - 16 * s, 4.5 * s);
+        drawSparkle(moonX + 30 * s, moonY - 4 * s, 3.5 * s);
+
+        // Merkez: Net Beyaz "V4" Monogramı
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `900 ${Math.round(212 * s)}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("V4", size * 0.495, size * 0.525);
+
+        ctx.restore();
+        return canvas.toDataURL("image/png");
+      }
+
+      try {
+        const icon512 = renderV4IconDataUrl(512, true);
+        const icon180 = renderV4IconDataUrl(180, false); // iOS otomatik köşe yuvarlatması için tam kare zemin
+
+        const pngEl = document.getElementById("faviconPngLink");
+        const appleEl = document.getElementById("appleTouchIconLink");
+        const manifestEl = document.getElementById("webManifestLink");
+
+        if (pngEl) pngEl.href = icon512;
+        if (appleEl) appleEl.href = icon180;
+
+        if (manifestEl) {
+          const manifestObj = {
+            name: "Vardiya4",
+            short_name: "Vardiya4",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#0A162E",
+            theme_color: "#0A162E",
+            icons: [
+              { src: icon180, sizes: "180x180", type: "image/png" },
+              { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+            ]
+          };
+          manifestEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
+        }
+      } catch (err) {}
+    })();
+  </script>
+
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Firebase Compat SDK (App, Firestore ve Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -528,7 +672,6 @@
       };
     }
 
-    // Eski dizi formatı gelirse yeni { personnel, history } yapısına güvenli biçimde dönüştürür
     function normalizeAppDataShape(rawObj) {
       if (!rawObj || typeof rawObj !== "object") return null;
       const out = {};
@@ -876,7 +1019,7 @@
       return success;
     }
 
-    // 4b. Listeyi Kopyala: Mesaisi Devam Edenler (1..N), Çağırılma Listesi (N+1.. kesintisiz devam eder)
+    // Listeyi Kopyala: Mesaisi Devam Edenler (1..N), Çağırılma Listesi (N+1.. kesintisiz devam eder)
     function copyFormattedShiftList() {
       const list = getShiftPersonnel(activeShift);
       const activePeople = sortPeopleByScoreDesc(list.filter(p => p.status === "aktif"));
@@ -903,7 +1046,7 @@
       }
     }
 
-    // 2. Sağ Üst ⚙️ Ayarlar Modalı
+    // Sağ Üst ⚙️ Ayarlar Modalı
     function openSettingsModal() {
       const gate = document.getElementById("settingsPinGate");
       const body = document.getElementById("settingsUnlockedBody");
@@ -980,7 +1123,7 @@
       );
     }
 
-    // 2. Sol Üst Doğrudan Vardiya Geçiş Butonu (🔄 ☀️ Gündüz Vardiyası / 🔄 🌙 Gece Vardiyası)
+    // Sol Üst Doğrudan Vardiya Geçiş Butonu (🔄 ☀️ Gündüz Vardiyası / 🔄 🌙 Gece Vardiyası)
     function updateShiftToggleButtonUI() {
       const btn = document.getElementById("shiftToggleBtn");
       if (!btn) return;
@@ -1012,7 +1155,7 @@
       syncAutoNewPersonScore();
     }
 
-    // 4b. Yeni Kişi Ekleme canlı başlangıç puanı
+    // Yeni Kişi Ekleme canlı başlangıç puanı
     function calculateLiveNewPersonDefaultScore() {
       const list = getShiftPersonnel(activeShift);
       const eligible = list.filter(p => p.status === "aktif" || p.status === "eksilen");
@@ -1144,7 +1287,7 @@
       updateAverageUI();
     }
 
-    // 4a. Ortalama Puan Formülü: Math.round((Seçili Kişi Sayısı * Girilen Puan) / (Aktif Kişi Sayısı + Eksilen Kişi Sayısı))
+    // Ortalama Puan Formülü: Math.round((Seçili Kişi Sayısı * Girilen Puan) / (Aktif Kişi Sayısı + Eksilen Kişi Sayısı))
     function calculateAverageScore(enteredScore) {
       const list = getShiftPersonnel(activeShift);
       const selectedCount = selectedPointsIds.size;
@@ -1179,7 +1322,7 @@
       updateAverageUI();
     }
 
-    // 4a. Puan Ekle & Puan Sil + History geçmişine otomatik tarihli kayıt
+    // Puan Ekle & Puan Sil + History geçmişine otomatik tarihli kayıt
     function applyPointsToSelected(multiplier) {
       if (!adminAuthenticated) return;
       if (selectedPointsIds.size === 0) {
@@ -1228,7 +1371,6 @@
           });
         }
 
-        // En yeni kayıtlar en üstte yer alacak şekilde geçmişe ekle
         appData[activeShift].history = [...newHistoryEntries, ...historyList];
 
         saveAppData();
@@ -1264,7 +1406,7 @@
       refreshShiftScreen();
     }
 
-    // 4b. Yeni Kişi Ekle (Doğrudan Aktif olarak eklenir)
+    // Yeni Kişi Ekle (Doğrudan Aktif olarak eklenir)
     function handleAddPerson() {
       if (!adminAuthenticated) return;
       const nameInp = document.getElementById("newPersonNameInput");
