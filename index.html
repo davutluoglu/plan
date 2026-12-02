@@ -39,7 +39,7 @@
 <body class="min-h-screen bg-[#F4F6FA] text-[#0f172a] overflow-x-hidden">
 
   <!-- Bildirim Kutusu (Toast) -->
-  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none max-w-[92vw]">
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] hidden pointer-events-none max-w-[92vw]">
     <div class="bg-[#0f172a] text-white px-4 py-2 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold border border-slate-700">
       <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
       <span id="toastMsg" class="truncate">İşlem tamamlandı</span>
@@ -47,7 +47,7 @@
   </div>
 
   <!-- Özel Onay Penceresi -->
-  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="confirmModal" class="fixed inset-0 z-[55] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
       <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900">Onay Gerekiyor</h3>
       <p id="confirmDesc" class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">Bu işlemi onaylıyor musunuz?</p>
@@ -59,7 +59,7 @@
   </div>
 
   <!-- Sağ En Üst Köşe ⚙️ Ayarlar Modalı -->
-  <div id="settingsModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSettingsModal()">
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSettingsModal()">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div class="flex items-center gap-2">
@@ -99,9 +99,44 @@
     </div>
   </div>
 
-  <!-- 1. AÇILIŞ SAYFASI (Çalışma Vardiyası Seçin) -->
+  <!-- TAM EKRAN PUAN GEÇMİŞİ (FİLTRELEME) SAYFASI -->
+  <div id="historyOverlayScreen" class="fixed inset-0 z-40 hidden bg-[#F4F6FA] overflow-y-auto">
+    <div class="max-w-md mx-auto min-h-screen flex flex-col">
+      <!-- Sabit Üst Başlık & Sağ Üst X Kapatma Butonu -->
+      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3.5 py-3 shadow-2xs space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔍</span>
+            <h2 class="text-base font-extrabold text-slate-900">Puan Geçmişi</h2>
+          </div>
+          <button type="button" onclick="closeHistoryPage()" aria-label="Kapat" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 border border-slate-200 text-slate-800 font-extrabold text-base flex items-center justify-center transition">
+            ✕
+          </button>
+        </div>
+
+        <!-- İsim Filtreleme Kutusu -->
+        <div class="relative">
+          <input type="text" id="historyNameSearchInput" oninput="renderHistoryList()" placeholder="Personel Adı Soyadı Yazın..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#2563eb] focus:bg-white" />
+        </div>
+      </div>
+
+      <!-- Yalnızca 3 Sütun: İsim Soyisim, Tarih ve Puan -->
+      <div class="p-3 flex-1">
+        <div class="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
+          <div class="grid grid-cols-12 gap-1 px-3 py-2 bg-slate-100/90 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wide">
+            <div class="col-span-5">İsim Soyisim</div>
+            <div class="col-span-5 text-center">Tarih</div>
+            <div class="col-span-2 text-right">Puan</div>
+          </div>
+          <div id="historyRowsContainer" class="divide-y divide-slate-100"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. AÇILIŞ SAYFASI (SADE - Çalışma Vardiyası Seçin) -->
   <div id="landingScreen" class="min-h-screen max-w-md mx-auto px-4 py-8 flex flex-col justify-center">
-    <div class="text-center space-y-2 mb-6">
+    <div class="text-center space-y-1.5 mb-6">
       <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Çalışma Vardiyası Seçin</h1>
       <p class="text-xs text-slate-500 font-medium">Puan ve durum takibi yapmak istediğiniz vardiyaya dokunun</p>
     </div>
@@ -176,7 +211,7 @@
       </div>
     </div>
 
-    <!-- Küçük, Göze Batmayan Bulut Bağlantı Durumu Göstergesi -->
+    <!-- Küçük Bulut Senkronizasyon Göstergesi -->
     <div class="mt-6 flex justify-center">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-slate-200/80 text-[11px] font-semibold text-slate-500">
         <span id="cloudStatusDotLanding" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
@@ -222,14 +257,19 @@
     </header>
 
     <main class="px-3 pt-2.5 space-y-2.5">
-      <!-- 3. PERSONEL PANELİ FİLTRE ÇUBUĞU -->
-      <section id="personnelViewTop">
+      <!-- 3. PERSONEL PANELİ FİLTRE ÇUBUĞU + 🔍 FİLTRELEME BUTONU -->
+      <section id="personnelViewTop" class="space-y-1.5">
         <div class="grid grid-cols-4 gap-1.5">
           <button type="button" id="filterPillALL" onclick="setFilter('ALL')" class="py-2 px-1.5 rounded-xl bg-[#2563eb] text-white text-xs font-extrabold transition">Tümü</button>
           <button type="button" id="filterPillaktif" onclick="setFilter('aktif')" class="py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition">Aktifler</button>
           <button type="button" id="filterPilleksilen" onclick="setFilter('eksilen')" class="py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition">Eksilenler</button>
           <button type="button" id="filterPillpasif" onclick="setFilter('pasif')" class="py-2 px-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-extrabold transition">Pasifler</button>
         </div>
+
+        <button type="button" onclick="openHistoryPage()" class="w-full py-2 px-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition">
+          <span>🔍</span>
+          <span>Filtreleme</span>
+        </button>
       </section>
 
       <!-- 4. YÖNETİCİ KİLİT EKRANI -->
@@ -332,7 +372,7 @@
   </div>
 
   <script>
-    // Kullanıcının verdiği Firebase Yapılandırması
+    // Firebase Yapılandırması
     const firebaseConfig = {
       apiKey: "AIzaSyCV1ABWmLNmZRw4hMis6MB3ps7-EcntrpA",
       authDomain: "vardiya-42a6d.firebaseapp.com",
@@ -342,8 +382,8 @@
       appId: "1:1024336901804:web:474c8eee3bc3e52904d109"
     };
 
-    const DATA_STORAGE_KEY = "vardiya4_firebase_cache_v1";
-    const PIN_STORAGE_KEY = "vardiya4_firebase_pin_v1";
+    const DATA_STORAGE_KEY = "vardiya4_firebase_cache_v2";
+    const PIN_STORAGE_KEY = "vardiya4_firebase_pin_v2";
 
     let activeShift = "gunduz"; // 'gunduz' | 'gece'
     let activeMainTab = "personnel"; // 'personnel' | 'admin'
@@ -351,7 +391,7 @@
     let adminAuthenticated = false;
     let activeFilter = "ALL"; // 'ALL' | 'aktif' | 'eksilen' | 'pasif'
 
-    // Puan Ekleme ve Durum Yönetimi için birbirinden tamamen bağımsız seçim havuzları
+    // Puan Ekleme ve Durum Yönetimi için bağımsız seçim havuzları
     let selectedPointsIds = new Set();
     let selectedStatusIds = new Set();
 
@@ -375,8 +415,33 @@
       });
     }
 
+    // Güncel tarihi GG.AA.YYYY HH:MM biçiminde döndürür
+    function formatCurrentDateTime(dateObj = new Date()) {
+      const dd = String(dateObj.getDate()).padStart(2, "0");
+      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const yyyy = dateObj.getFullYear();
+      const hh = String(dateObj.getHours()).padStart(2, "0");
+      const min = String(dateObj.getMinutes()).padStart(2, "0");
+      return `${dd}.${mm}.${yyyy} ${hh}:${min}`;
+    }
+
+    // Türkçe karakter ve büyük/küçük harf duyarsız arama normalizasyonu
+    function normalizeTrText(str) {
+      return String(str || "")
+        .toLocaleLowerCase("tr-TR")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ı/g, "i")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c")
+        .trim();
+    }
+
     // Varsayılan Gündüz Vardiyası (46 personel: 28 Aktif, 10 Eksilen, 8 Pasif)
-    function createInitialGunduzData() {
+    function createInitialGunduzPersonnel() {
       const aktifList = [
         ["Ahmet Yılmaz", 145], ["Ayşe Kaya", 142], ["Emre Öztürk", 138], ["Fatma Şahin", 135],
         ["Kerem Aydın", 131], ["Zeynep Yıldız", 129], ["Burak Demir", 126], ["Elif Arslan", 124],
@@ -404,7 +469,7 @@
     }
 
     // Varsayılan Gece Vardiyası (45 personel: 27 Aktif, 10 Eksilen, 8 Pasif)
-    function createInitialGeceData() {
+    function createInitialGecePersonnel() {
       const aktifList = [
         ["Mehmet Akif Ersoy", 145], ["Zehra Demirci", 142], ["Alperen Yavuz", 139], ["Berna Özdemir", 135],
         ["Çağrı Karataş", 132], ["Dilan Gül", 128], ["Enes Bilgin", 125], ["Funda Ünal", 122],
@@ -431,20 +496,73 @@
       return result;
     }
 
+    function createInitialGunduzHistory() {
+      return [
+        { id: "hg_5", name: "Ahmet Yılmaz", date: "02.12.2026 14:30", points: 5 },
+        { id: "hg_4", name: "Ayşe Kaya", date: "02.12.2026 14:30", points: 5 },
+        { id: "hg_3", name: "Tarık Soylu", date: "02.12.2026 14:30", points: 1 },
+        { id: "hg_2", name: "Emre Öztürk", date: "01.12.2026 18:15", points: 10 },
+        { id: "hg_1", name: "Kaan Tekin", date: "01.12.2026 11:40", points: -3 }
+      ];
+    }
+
+    function createInitialGeceHistory() {
+      return [
+        { id: "hn_4", name: "Mehmet Akif Ersoy", date: "02.12.2026 02:15", points: 5 },
+        { id: "hn_3", name: "Zehra Demirci", date: "02.12.2026 02:15", points: 5 },
+        { id: "hn_2", name: "Mahmut Güler", date: "02.12.2026 02:15", points: 1 },
+        { id: "hn_1", name: "Adem Koca", date: "01.12.2026 23:50", points: -2 }
+      ];
+    }
+
+    function createFreshAppData() {
+      return {
+        gunduz: {
+          personnel: createInitialGunduzPersonnel(),
+          history: createInitialGunduzHistory()
+        },
+        gece: {
+          personnel: createInitialGecePersonnel(),
+          history: createInitialGeceHistory()
+        }
+      };
+    }
+
+    // Eski dizi formatı gelirse yeni { personnel, history } yapısına güvenli biçimde dönüştürür
+    function normalizeAppDataShape(rawObj) {
+      if (!rawObj || typeof rawObj !== "object") return null;
+      const out = {};
+      ["gunduz", "gece"].forEach((shiftKey) => {
+        const val = rawObj[shiftKey];
+        if (Array.isArray(val)) {
+          out[shiftKey] = {
+            personnel: val,
+            history: shiftKey === "gunduz" ? createInitialGunduzHistory() : createInitialGeceHistory()
+          };
+        } else if (val && Array.isArray(val.personnel)) {
+          out[shiftKey] = {
+            personnel: val.personnel,
+            history: Array.isArray(val.history) ? val.history : []
+          };
+        } else {
+          out[shiftKey] = {
+            personnel: shiftKey === "gunduz" ? createInitialGunduzPersonnel() : createInitialGecePersonnel(),
+            history: shiftKey === "gunduz" ? createInitialGunduzHistory() : createInitialGeceHistory()
+          };
+        }
+      });
+      return out;
+    }
+
     function loadLocalCacheData() {
       try {
         const raw = localStorage.getItem(DATA_STORAGE_KEY);
         if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.gunduz) && Array.isArray(parsed.gece)) {
-            return parsed;
-          }
+          const parsed = normalizeAppDataShape(JSON.parse(raw));
+          if (parsed) return parsed;
         }
       } catch (err) {}
-      const fresh = {
-        gunduz: createInitialGunduzData(),
-        gece: createInitialGeceData()
-      };
+      const fresh = createFreshAppData();
       try {
         localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(fresh));
       } catch (err) {}
@@ -452,6 +570,18 @@
     }
 
     let appData = loadLocalCacheData();
+
+    function getShiftPersonnel(shiftKey = activeShift) {
+      return (appData[shiftKey] && Array.isArray(appData[shiftKey].personnel))
+        ? appData[shiftKey].personnel
+        : [];
+    }
+
+    function getShiftHistory(shiftKey = activeShift) {
+      return (appData[shiftKey] && Array.isArray(appData[shiftKey].history))
+        ? appData[shiftKey].history
+        : [];
+    }
 
     function getStoredPin() {
       return localStorage.getItem(PIN_STORAGE_KEY) || "1234";
@@ -527,26 +657,27 @@
       }
     }
 
-    function applyIncomingCloudPayload(data) {
-      if (!data || !Array.isArray(data.gunduz) || !Array.isArray(data.gece)) return;
-      if (data.updatedAt && data.updatedAt <= lastSyncedUpdatedAt) return;
+    function applyIncomingCloudPayload(rawPayload) {
+      const normalized = normalizeAppDataShape(rawPayload);
+      if (!normalized) return;
+      if (rawPayload.updatedAt && rawPayload.updatedAt <= lastSyncedUpdatedAt) return;
 
-      lastSyncedUpdatedAt = data.updatedAt || Date.now();
-      appData = {
-        gunduz: data.gunduz,
-        gece: data.gece
-      };
+      lastSyncedUpdatedAt = rawPayload.updatedAt || Date.now();
+      appData = normalized;
 
       try {
         localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(appData));
-        if (typeof data.pin === "string" && data.pin.length >= 4) {
-          localStorage.setItem(PIN_STORAGE_KEY, data.pin);
+        if (typeof rawPayload.pin === "string" && rawPayload.pin.length >= 4) {
+          localStorage.setItem(PIN_STORAGE_KEY, rawPayload.pin);
         }
       } catch (err) {}
 
       renderLandingPage();
       if (!document.getElementById("shiftScreen").classList.contains("hidden")) {
         refreshShiftScreen();
+      }
+      if (!document.getElementById("historyOverlayScreen").classList.contains("hidden")) {
+        renderHistoryList();
       }
       setCloudStatus("online", "Firebase senkronize");
     }
@@ -593,7 +724,7 @@
             "value",
             (snapshot) => {
               const val = snapshot.val();
-              if (val && Array.isArray(val.gunduz) && Array.isArray(val.gece)) {
+              if (val && (val.gunduz || val.gece)) {
                 applyIncomingCloudPayload(val);
               } else if (!initialSeeded) {
                 initialSeeded = true;
@@ -630,8 +761,8 @@
 
     // 1. Açılış Sayfası Sayaçlarını Güncelle ve Vardiyaya Giriş
     function renderLandingPage() {
-      const gList = appData.gunduz || [];
-      const nList = appData.gece || [];
+      const gList = getShiftPersonnel("gunduz");
+      const nList = getShiftPersonnel("gece");
 
       document.getElementById("landingGunduzTotal").textContent = gList.length;
       document.getElementById("landingGunduzAktif").textContent = gList.filter(p => p.status === "aktif").length;
@@ -657,6 +788,75 @@
       refreshShiftScreen();
     }
 
+    // TAM EKRAN PUAN GEÇMİŞİ (FİLTRELEME) SAYFASI İŞLEVLERİ
+    function openHistoryPage() {
+      const searchInp = document.getElementById("historyNameSearchInput");
+      if (searchInp) searchInp.value = "";
+      renderHistoryList();
+      document.getElementById("historyOverlayScreen").classList.remove("hidden");
+    }
+
+    function closeHistoryPage() {
+      document.getElementById("historyOverlayScreen").classList.add("hidden");
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById("historyRowsContainer");
+      const searchInp = document.getElementById("historyNameSearchInput");
+      if (!container) return;
+
+      const query = normalizeTrText(searchInp ? searchInp.value : "");
+      const historyItems = getShiftHistory(activeShift);
+
+      const filtered = query
+        ? historyItems.filter(item => normalizeTrText(item.name).includes(query))
+        : historyItems;
+
+      container.innerHTML = "";
+
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "px-4 py-8 text-center text-xs text-slate-400 font-semibold";
+        empty.textContent = query
+          ? "Aranan isme ait puan kaydı bulunamadı."
+          : "Henüz kayıtlı puan hareketi bulunmuyor.";
+        container.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((entry, idx) => {
+        const ptsNum = Math.round(Number(entry.points)) || 0;
+        const isPositive = ptsNum >= 0;
+        const formattedPts = isPositive ? `+${ptsNum}` : `${ptsNum}`;
+
+        const row = document.createElement("div");
+        row.className = `grid grid-cols-12 gap-1 items-center px-3 py-2 text-xs ${
+          idx % 2 === 1 ? "bg-slate-50/60" : "bg-white"
+        }`;
+
+        const nameCell = document.createElement("div");
+        nameCell.className = "col-span-5 font-bold text-slate-900 truncate";
+        nameCell.textContent = entry.name;
+
+        const dateCell = document.createElement("div");
+        dateCell.className = "col-span-5 text-center text-[11px] font-semibold text-slate-500 whitespace-nowrap";
+        dateCell.textContent = entry.date;
+
+        const ptsCell = document.createElement("div");
+        ptsCell.className = "col-span-2 flex justify-end";
+
+        const badge = document.createElement("span");
+        badge.className = isPositive
+          ? "px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-extrabold text-xs"
+          : "px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-extrabold text-xs";
+        badge.textContent = formattedPts;
+
+        ptsCell.appendChild(badge);
+        row.append(nameCell, dateCell, ptsCell);
+        container.appendChild(row);
+      });
+    }
+
     function copyTextToClipboard(text) {
       const textarea = document.createElement("textarea");
       textarea.value = text;
@@ -678,7 +878,7 @@
 
     // 4b. Listeyi Kopyala: Mesaisi Devam Edenler (1..N), Çağırılma Listesi (N+1.. kesintisiz devam eder)
     function copyFormattedShiftList() {
-      const list = appData[activeShift] || [];
+      const list = getShiftPersonnel(activeShift);
       const activePeople = sortPeopleByScoreDesc(list.filter(p => p.status === "aktif"));
       const missingPeople = sortPeopleByScoreDesc(list.filter(p => p.status === "eksilen"));
 
@@ -764,9 +964,11 @@
       closeSettingsModal();
       openConfirmModal(
         "Verileri Sıfırla",
-        `${shiftLabel} listesi ve puanları başlangıç haline sıfırlanacak. Onaylıyor musunuz?`,
+        `${shiftLabel} listesi, puanları ve puan geçmişi başlangıç haline sıfırlanacak. Onaylıyor musunuz?`,
         () => {
-          appData[activeShift] = activeShift === "gunduz" ? createInitialGunduzData() : createInitialGeceData();
+          appData[activeShift] = activeShift === "gunduz"
+            ? { personnel: createInitialGunduzPersonnel(), history: createInitialGunduzHistory() }
+            : { personnel: createInitialGecePersonnel(), history: createInitialGeceHistory() };
           saveAppData();
           selectedPointsIds.clear();
           selectedStatusIds.clear();
@@ -810,9 +1012,9 @@
       syncAutoNewPersonScore();
     }
 
-    // 4b. Yeni Kişi Ekleme canlı başlangıç puanı: Math.round((Aktif ve Eksilen Tüm Kişilerin Puan Toplamı) / (Aktif Kişi Sayısı + Eksilen Kişi Sayısı))
+    // 4b. Yeni Kişi Ekleme canlı başlangıç puanı
     function calculateLiveNewPersonDefaultScore() {
-      const list = appData[activeShift] || [];
+      const list = getShiftPersonnel(activeShift);
       const eligible = list.filter(p => p.status === "aktif" || p.status === "eksilen");
       if (eligible.length === 0) return 0;
       const sum = eligible.reduce((acc, p) => acc + (Math.round(Number(p.score)) || 0), 0);
@@ -944,7 +1146,7 @@
 
     // 4a. Ortalama Puan Formülü: Math.round((Seçili Kişi Sayısı * Girilen Puan) / (Aktif Kişi Sayısı + Eksilen Kişi Sayısı))
     function calculateAverageScore(enteredScore) {
-      const list = appData[activeShift] || [];
+      const list = getShiftPersonnel(activeShift);
       const selectedCount = selectedPointsIds.size;
       const denominator = list.filter(p => p.status === "aktif" || p.status === "eksilen").length;
       if (selectedCount === 0 || denominator === 0 || enteredScore <= 0) return 0;
@@ -968,7 +1170,7 @@
 
     function toggleGroupSelection(statusKey, isChecked) {
       const activeSet = getActiveSelectionSet();
-      const groupMembers = (appData[activeShift] || []).filter(p => p.status === statusKey);
+      const groupMembers = getShiftPersonnel(activeShift).filter(p => p.status === statusKey);
       groupMembers.forEach(p => {
         if (isChecked) activeSet.add(p.id);
         else activeSet.delete(p.id);
@@ -977,7 +1179,7 @@
       updateAverageUI();
     }
 
-    // 4a. Puan Ekle & Puan Sil
+    // 4a. Puan Ekle & Puan Sil + History geçmişine otomatik tarihli kayıt
     function applyPointsToSelected(multiplier) {
       if (!adminAuthenticated) return;
       if (selectedPointsIds.size === 0) {
@@ -990,25 +1192,44 @@
         return;
       }
 
+      const personnelList = getShiftPersonnel(activeShift);
+      const historyList = getShiftHistory(activeShift);
       const selectedCount = selectedPointsIds.size;
+      const formattedNow = formatCurrentDateTime(new Date());
+      const newHistoryEntries = [];
 
       if (multiplier > 0) {
         const avgScore = calculateAverageScore(ptsVal);
-        appData[activeShift].forEach(p => {
+        personnelList.forEach(p => {
           if (selectedPointsIds.has(p.id)) {
             p.score = (Math.round(Number(p.score)) || 0) + ptsVal;
+            newHistoryEntries.push({
+              id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              name: p.name,
+              date: formattedNow,
+              points: ptsVal
+            });
           }
         });
 
         let pasifCount = 0;
         if (avgScore > 0) {
-          appData[activeShift].forEach(p => {
+          personnelList.forEach(p => {
             if (p.status === "pasif") {
               p.score = (Math.round(Number(p.score)) || 0) + avgScore;
               pasifCount++;
+              newHistoryEntries.push({
+                id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: p.name,
+                date: formattedNow,
+                points: avgScore
+              });
             }
           });
         }
+
+        // En yeni kayıtlar en üstte yer alacak şekilde geçmişe ekle
+        appData[activeShift].history = [...newHistoryEntries, ...historyList];
 
         saveAppData();
         selectedPointsIds.clear();
@@ -1020,11 +1241,19 @@
           "success"
         );
       } else {
-        appData[activeShift].forEach(p => {
+        personnelList.forEach(p => {
           if (selectedPointsIds.has(p.id)) {
             p.score = Math.max(0, (Math.round(Number(p.score)) || 0) - ptsVal);
+            newHistoryEntries.push({
+              id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              name: p.name,
+              date: formattedNow,
+              points: -ptsVal
+            });
           }
         });
+
+        appData[activeShift].history = [...newHistoryEntries, ...historyList];
 
         saveAppData();
         selectedPointsIds.clear();
@@ -1049,7 +1278,7 @@
       }
 
       const initScore = Math.max(0, Math.round(parseInt(scoreInp.value, 10) || 0));
-      appData[activeShift].push({
+      getShiftPersonnel(activeShift).push({
         id: `${activeShift}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: fullName,
         score: initScore,
@@ -1071,7 +1300,7 @@
       }
 
       let count = 0;
-      appData[activeShift].forEach(p => {
+      getShiftPersonnel(activeShift).forEach(p => {
         if (selectedStatusIds.has(p.id)) {
           p.status = targetStatus;
           count++;
@@ -1097,7 +1326,7 @@
         "Kişiyi Sil",
         `Seçili ${count} kişiyi kalıcı olarak silmek istediğinize emin misiniz?`,
         () => {
-          appData[activeShift] = appData[activeShift].filter(p => {
+          appData[activeShift].personnel = getShiftPersonnel(activeShift).filter(p => {
             const remove = selectedStatusIds.has(p.id);
             if (remove) selectedPointsIds.delete(p.id);
             return !remove;
@@ -1113,7 +1342,7 @@
 
     function renderGroups() {
       const container = document.getElementById("groupedListsContainer");
-      const list = appData[activeShift] || [];
+      const list = getShiftPersonnel(activeShift);
       const isAdminView = activeMainTab === "admin" && adminAuthenticated;
       const currentFilter = !isAdminView ? activeFilter : "ALL";
       const activeSet = getActiveSelectionSet();
